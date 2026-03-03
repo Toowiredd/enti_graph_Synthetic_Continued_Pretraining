@@ -72,7 +72,9 @@ class QuALITYQuestion(Question):
                         answer_content=answer_content)
 
     def _iscorrect(self, attempt: Dict):
-        return self.answer == chr(attempt['answer_index'] + 65)
+        if attempt and "answer_index" in attempt and attempt["answer_index"] is not None:
+            return self.answer == chr(attempt["answer_index"] + 65)
+        return False
 
     def iscorrect(self, attempt_index: int = 0):
         return self._iscorrect(self.attempts[attempt_index])
@@ -90,12 +92,16 @@ class QuALITYQuestion(Question):
     def majority_vote(self, n_samples: int):
         if len(self.attempts)>0:
             self.attempts = self.attempts[:n_samples]
-            indices = [attempt['answer_index'] for attempt in self.attempts]
+            indices = [attempt["answer_index"] for attempt in self.attempts if "answer_index" in attempt and attempt["answer_index"] is not None]
+            if not indices:
+                self.attempts = [dict()]
+                return
             counts = Counter(indices)
             most_freq = max(counts, key=counts.get)
             for attempt in self.attempts:
-                if attempt['answer_index'] == most_freq:
+                if attempt.get("answer_index") == most_freq:
                     self.attempts = [attempt]
+                    break
         else:
             self.attempts = [dict()]
 
@@ -291,17 +297,17 @@ class QuALITY(Task):
         question_stats = QuALITY._question_stats(documents)
 
         def calculate_one_attempt(attempts_stats: Dict):
-            def _div_nan_if_zero(a, b):
+            def _div_zero_if_zero(a, b):
                 if a==0 or b==0:
-                    return np.nan
+                    return 0.0
                 return a/b
 
-            hard_attempt_rate = _div_nan_if_zero(attempts_stats['attempted_hard_q'], question_stats['hard_q'])
-            hard_accuracy = _div_nan_if_zero(attempts_stats['correct_hard_q'], attempts_stats['attempted_hard_q'])
-            non_hard_attempt_rate = _div_nan_if_zero(attempts_stats['attempted_non_hard_q'], question_stats['non_hard_q'])
-            non_hard_accuracy = _div_nan_if_zero(attempts_stats['correct_non_hard_q'], attempts_stats['attempted_non_hard_q'])
-            overall_attempt_rate = _div_nan_if_zero(attempts_stats['attempted_hard_q']+attempts_stats['attempted_non_hard_q'], question_stats['hard_q']+question_stats['non_hard_q'])
-            overall_accuracy = _div_nan_if_zero(attempts_stats['correct_hard_q']+attempts_stats['correct_non_hard_q'], attempts_stats['attempted_hard_q']+attempts_stats['attempted_non_hard_q'])
+            hard_attempt_rate = _div_zero_if_zero(attempts_stats['attempted_hard_q'], question_stats['hard_q'])
+            hard_accuracy = _div_zero_if_zero(attempts_stats['correct_hard_q'], attempts_stats['attempted_hard_q'])
+            non_hard_attempt_rate = _div_zero_if_zero(attempts_stats['attempted_non_hard_q'], question_stats['non_hard_q'])
+            non_hard_accuracy = _div_zero_if_zero(attempts_stats['correct_non_hard_q'], attempts_stats['attempted_non_hard_q'])
+            overall_attempt_rate = _div_zero_if_zero(attempts_stats['attempted_hard_q']+attempts_stats['attempted_non_hard_q'], question_stats['hard_q']+question_stats['non_hard_q'])
+            overall_accuracy = _div_zero_if_zero(attempts_stats['correct_hard_q']+attempts_stats['correct_non_hard_q'], attempts_stats['attempted_hard_q']+attempts_stats['attempted_non_hard_q'])
 
             return dict(
                 hard_attempt_rate=hard_attempt_rate,
